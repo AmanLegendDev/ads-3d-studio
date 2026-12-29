@@ -1,372 +1,76 @@
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import "./style.css";
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color("#101e39");
-scene.fog = new THREE.FogExp2("#101e39", 0.012);
-
-const camera = new THREE.PerspectiveCamera(
-  55,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  250
-);
-
-camera.position.set(12, 6, 18);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-});
-
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-
-document.querySelector("#app").replaceChildren(renderer.domElement);
-
-// Camera controls
-
-const controls = new OrbitControls(
-  camera,
-  renderer.domElement
-);
-
-controls.target.set(0, 2, -3);
-controls.enableDamping = true;
-controls.maxDistance = 65;
-
-// Lighting
-
-scene.add(
-  new THREE.HemisphereLight("#92b9ff", "#514030", 1.1)
-);
-
-const moonLight = new THREE.DirectionalLight(
-  "#a8caff",
-  1.5
-);
-
-moonLight.position.set(12, 18, 8);
-scene.add(moonLight);
-
-// Ground
-
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(240, 240),
-  new THREE.MeshStandardMaterial({
-    color: "#aab9c9",
-    roughness: 1,
-  })
-);
-
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.08;
-ground.receiveShadow = true;
-scene.add(ground);
-
-// Cave floor
-
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(8, 70),
-  new THREE.MeshStandardMaterial({
-    color: "#67513c",
-    roughness: 1,
-  })
-);
-
-floor.rotation.x = -Math.PI / 2;
-floor.position.set(0, 0.01, -3);
-floor.scale.y = 1.25;
-floor.receiveShadow = true;
-
-scene.add(floor);
-
-// Seeded random — permanent world layout
-
-let seed = 5249;
-
-function random() {
-  seed = (seed * 1664525 + 1013904223) >>> 0;
-  return seed / 4294967296;
-}
-
-// Rock generator
-
-const rockMaterial = new THREE.MeshStandardMaterial({
-  color: "#514941",
-  roughness: 0.95,
-  flatShading: true,
-});
-
-function rock(x, y, z, sx, sy, sz) {
-  const mesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1, 1),
-    rockMaterial
-  );
-
-  mesh.position.set(x, y, z);
-  mesh.scale.set(sx, sy, sz);
-  mesh.rotation.set(random(), random(), random());
-
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-
-  scene.add(mesh);
-
-  return mesh;
-}
-
-// Cave arches
-
-for (let z = 0; z >= -10; z -= 2) {
-  for (let i = 0; i <= 12; i++) {
-    const angle = (i / 12) * Math.PI;
-
-    const x = Math.cos(angle) * 5.8;
-    const y = Math.sin(angle) * 4.7;
-
-    rock(
-      x,
-      y,
-      z,
-      1.5 + random() * 0.6,
-      1.5 + random() * 0.5,
-      1.8
-    );
-  }
-}
-
-// Cave back wall
-
-for (let x = -5; x <= 5; x += 1.8) {
-  for (let y = 0; y <= 4; y += 1.6) {
-    rock(x, y, -11, 1.8, 1.7, 1.5);
-  }
-}
-
-// Scattered rocks
-
-for (let i = 0; i < 75; i++) {
-  const x = (random() - 0.5) * 35;
-  const z = random() * 22 + 1;
-
-  if (Math.abs(x) < 3 && z < 10) continue;
-
-  const size = 0.25 + random() * 0.85;
-
-  rock(x, size * 0.3, z, size, size * 0.6, size);
-}
-
-// Mountain silhouettes
-
-for (let i = 0; i < 26; i++) {
-  const height = 12 + random() * 26;
-
-  const mountain = new THREE.Mesh(
-    new THREE.ConeGeometry(8 + random() * 9, height, 7),
-    new THREE.MeshStandardMaterial({
-      color: "#8294ac",
-      roughness: 1,
-      flatShading: true,
-    })
-  );
-
-  mountain.position.set(
-    (random() - 0.5) * 175,
-    height / 2 - 3,
-    45 + random() * 55
-  );
-
-  scene.add(mountain);
-}
-
-// Pine trees
-
-function pineTree(x, z, height) {
-  const tree = new THREE.Group();
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.2, height, 7),
-    new THREE.MeshStandardMaterial({
-      color: "#483325",
-    })
-  );
-
-  trunk.position.y = height / 2;
-  tree.add(trunk);
-
-  for (let i = 0; i < 3; i++) {
-    const branch = new THREE.Mesh(
-      new THREE.ConeGeometry(
-        height * (0.23 - i * 0.045),
-        height * 0.48,
-        8
-      ),
-      new THREE.MeshStandardMaterial({
-        color: i === 2 ? "#385249" : "#253f36",
-        flatShading: true,
-      })
-    );
-
-    branch.position.y = height * (0.45 + i * 0.2);
-    tree.add(branch);
-  }
-
-  tree.position.set(x, 0, z);
-  scene.add(tree);
-}
-
-for (let i = 0; i < 60; i++) {
-  const x = (random() - 0.5) * 100;
-  const z = 13 + random() * 42;
-
-  if (Math.abs(x) < 5 && z < 22) continue;
-
-  pineTree(x, z, 2.5 + random() * 5);
-}
-
-// Campfire
-
-const fire = new THREE.Group();
-fire.position.set(0, 0, -2.5);
-scene.add(fire);
-
-// Circle of stones
-
-for (let i = 0; i < 12; i++) {
-  const angle = (i / 12) * Math.PI * 2;
-
-  rock(
-    Math.cos(angle) * 1.1,
-    0.18,
-    -2.5 + Math.sin(angle) * 1.1,
-    0.31,
-    0.25,
-    0.32
-  );
-}
-
-// Firewood
-
-for (let i = 0; i < 5; i++) {
-  const log = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.17, 1.5, 8),
-    new THREE.MeshStandardMaterial({
-      color: "#4b2c17",
-    })
-  );
-
-  log.position.y = 0.22;
-  log.rotation.set(Math.PI / 2, 0, i * Math.PI / 5);
-  fire.add(log);
-}
-
-// Animated flames
-
-const flames = [];
-
-for (let i = 0; i < 9; i++) {
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.25, 1.2, 9),
-    new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? "#ff8b13" : "#ffdc62",
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
-
-  flame.position.set(
-    (random() - 0.5) * 0.8,
-    0.6,
-    (random() - 0.5) * 0.8
-  );
-
-  fire.add(flame);
-  flames.push(flame);
-}
-
-// Warm cave lighting
-
-const fireLight = new THREE.PointLight(
-  "#ff8a30",
-  40,
-  20,
-  2
-);
-
-fireLight.position.set(0, 1.3, -2.5);
-fireLight.castShadow = true;
-
-scene.add(fireLight);
-
-// Moon
-
-const moon = new THREE.Mesh(
-  new THREE.SphereGeometry(2.3, 32, 32),
-  new THREE.MeshBasicMaterial({
-    color: "#e3efff",
-  })
-);
-
-moon.position.set(28, 37, 35);
-scene.add(moon);
-
-// Camera presets
-
-window.addEventListener("keydown", (event) => {
-  if (event.key === "1") {
-    camera.position.set(12, 6, 18);
-    controls.target.set(0, 2, -3);
-  }
-
-  if (event.key === "2") {
-    camera.position.set(0, 2.5, 2);
-    controls.target.set(0, 1.5, -8);
-  }
-
-  if (event.key === "3") {
-    camera.position.set(-2, 2, -7);
-    controls.target.set(0, 2, 22);
-  }
-
-  controls.update();
-});
-
-// Animation loop
-
-const start = performance.now();
-
-renderer.setAnimationLoop(() => {
-  const time = (performance.now() - start) / 1000;
-
-  flames.forEach((flame, i) => {
-    flame.scale.y = 0.7 + Math.sin(time * 8 + i) * 0.3;
-    flame.rotation.z = Math.sin(time * 4 + i) * 0.18;
-  });
-
-  fireLight.intensity =
-    40 + Math.sin(time * 11) * 5 +
-    Math.sin(time * 19) * 3;
-
-  controls.update();
-  renderer.render(scene, camera);
-});
-
-// Resize
-
-window.addEventListener("resize", () => {
-  camera.aspect =
-    window.innerWidth / window.innerHeight;
-
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(
-    window.innerWidth,
-    window.innerHeight
-  );
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {makeWorld} from './world.js';
+import {createAadi} from './character.js';
+import {createEffects} from './effects.js';
+import './style.css';
+
+const app=document.querySelector('#app');
+app.innerHTML=`
+  <header><div class="brand"><span class="mark">A</span><div><b>ADS 3D STUDIO</b><small>Aadi · The Prehistoric World</small></div></div><div class="header-right"><button id="capture">Capture frame</button><button id="full">Fullscreen</button></div></header>
+  <main><div class="viewport" id="viewport"><div class="view-label"><span id="shotLabel">Cave overlook</span><small id="status">Loading 3D world</small></div><div class="hint">Drag to orbit · Scroll to zoom · Right drag to pan</div><div id="error" role="alert" hidden></div></div>
+  <aside><h2>Scene</h2>
+  <div class="field"><label for="shot">Camera</label><select id="shot"><option value="overview">Cave overlook</option><option value="inside">Inside shelter</option><option value="valley">Valley vista</option><option value="aadi">Aadi close-up</option></select>
+  <button id="cinema" class="accent">Play cinematic flythrough</button></div>
+  <div class="field"><label for="day">Time of day</label><select id="day"><option value="dawn">Dawn</option><option value="day">Daylight</option><option value="sunset" selected>Golden hour</option><option value="night">Moonlight</option></select>
+  <label for="weather">Weather</label><select id="weather"><option value="clear">Clear</option><option value="snow">Snowfall</option><option value="fog">Mountain fog</option></select></div>
+  <div class="field"><label for="action">Aadi</label><select id="action"><option value="idle">Idle</option><option value="walk">Walk</option><option value="rest">Rest</option></select><label class="check"><input type="checkbox" id="showAadi" checked> Show character</label></div>
+  <div class="field"><label for="quality">Preview quality</label><select id="quality"><option value="low">Low</option><option value="medium" selected>Balanced</option><option value="high">High</option></select><button id="reset">Reset scene</button></div>
+  <small class="note">Procedural world · Aadi is a stylized prototype.</small></aside></main>
+  <footer><button id="play" aria-label="Pause animation">Pause</button><button id="restart">Restart</button><input id="seek" aria-label="Timeline" type="range" min="0" max="24" step=".05" value="0"><span id="time">00.0 / 24s</span></footer>`;
+const $=id=>document.getElementById(id);
+const view=$('viewport');
+const scene=new T.Scene();
+const camera=new T.PerspectiveCamera(53,1,.1,480);
+let renderer;
+try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:false});}
+catch(e){$('error').hidden=false;$('error').textContent='WebGL could not start. Enable browser hardware acceleration and reload.';$('status').textContent='WebGL unavailable';throw e;}
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.11;renderer.outputColorSpace=T.SRGBColorSpace;
+view.prepend(renderer.domElement);renderer.domElement.setAttribute('aria-label','Interactive prehistoric mountain scene');
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.7;controls.maxDistance=160;controls.maxPolarAngle=Math.PI*.97;
+const world=makeWorld(scene),effects=createEffects(scene),aadi=createAadi(scene);
+const ambient=new T.HemisphereLight(0xffe0b3,0x514b3c,1.5);scene.add(ambient);
+const sun=new T.DirectionalLight(0xffd0a0,2.3);sun.position.set(16,19,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.5,far:65});sun.shadow.normalBias=.04;scene.add(sun);
+const skyUniforms={top:{value:new T.Color()},horizon:{value:new T.Color()}};
+const sky=new T.Mesh(new T.SphereGeometry(250,32,18),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 top;uniform vec3 horizon;varying vec3 dir;void main(){float v=pow(max(0.,normalize(dir).y),.48);gl_FragColor=vec4(mix(horizon,top,v),1.); #include <colorspace_fragment> }`.replace(' #include','\n#include').replace('fragment> }','fragment>\n}')}));
+sky.renderOrder=-100;scene.add(sky);
+const moods={
+ dawn:{top:0x375b8e,horizon:0xe9ae96,sun:0xffbe88,p:[-18,9,28],light:2.1,ambient:1.1,d:.65},
+ day:{top:0x2e77bc,horizon:0xbacdde,sun:0xfff3da,p:[-18,36,16],light:2.5,ambient:1.9,d:1},
+ sunset:{top:0x385983,horizon:0xf1ac72,sun:0xffb36a,p:[-14,15,14],light:2.6,ambient:1.35,d:.72},
+ night:{top:0x071324,horizon:0x2b405f,sun:0x97baff,p:[12,25,22],light:.65,ambient:.55,d:.08}
+};
+let day=.72;
+function mood(){let p=moods[$('day').value];day=p.d;skyUniforms.top.value.set(p.top);skyUniforms.horizon.value.set(p.horizon);scene.fog=new T.FogExp2(p.horizon,$('weather').value==='fog'?.023:.0048);sun.color.set(p.sun);sun.position.set(...p.p);sun.intensity=p.light;ambient.intensity=p.ambient;}
+const shots={overview:{p:[14,7,18],t:[0,2,-2],name:'Cave overlook'},inside:{p:[.8,2.2,1.4],t:[-.7,1.3,-7],name:'Inside shelter'},valley:{p:[0,2.3,-6.3],t:[6,3,65],name:'Valley vista'},aadi:{p:[.35,2.0,-.5],t:[-1.8,1.35,-3.7],name:'Aadi close-up'}};
+const cp=Object.values(shots).map(s=>new T.Vector3(...s.p)),ct=Object.values(shots).map(s=>new T.Vector3(...s.t));
+// Separate cuts avoid moving the lens through solid cave walls.
+let t=0,playing=true,cinema=false,previous=performance.now(),duration=24;
+function setShot(key){const s=shots[key];camera.position.set(...s.p);controls.target.set(...s.t);controls.update();$('shotLabel').textContent=s.name;}
+function resize(){let w=view.clientWidth,h=view.clientHeight;if(w<1||h<1)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+function quality(){let q=$('quality').value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?2:q==='low'?1:1.35));renderer.shadowMap.enabled=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}resize();}
+function stopCinema(){cinema=false;controls.enabled=true;$('cinema').textContent='Play cinematic flythrough';}
+function animateCinema(){const index=Math.min(3,Math.floor(t/6)),u=(t%6)/6;camera.position.copy(cp[index]).add(new T.Vector3(.4*Math.sin(u*Math.PI),.14*u,-.8*u));controls.target.copy(ct[index]);camera.lookAt(controls.target);$('shotLabel').textContent=Object.values(shots)[index].name;}
+$('shot').addEventListener('change',()=>{stopCinema();setShot($('shot').value);});
+$('cinema').addEventListener('click',()=>{if(cinema){stopCinema();return;}cinema=true;controls.enabled=false;t=0;playing=true;$('cinema').textContent='Stop flythrough';syncPlay();});
+for(const id of ['day','weather'])$(id).addEventListener('change',mood);
+$('quality').addEventListener('change',quality);
+$('showAadi').addEventListener('change',()=>{aadi.root.visible=$('showAadi').checked;});
+function syncPlay(){$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-label',playing?'Pause animation':'Play animation');}
+$('play').addEventListener('click',()=>{playing=!playing;syncPlay();});
+$('restart').addEventListener('click',()=>{t=0;});
+$('seek').addEventListener('input',()=>{t=Number($('seek').value);playing=false;syncPlay();});
+$('reset').addEventListener('click',()=>{stopCinema();$('day').value='sunset';$('weather').value='clear';$('action').value='idle';$('showAadi').checked=true;aadi.root.visible=true;$('shot').value='overview';$('quality').value='medium';t=0;playing=true;mood();quality();setShot('overview');syncPlay();});
+$('capture').addEventListener('click',()=>{renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='aadi-scene.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');});
+$('full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await view.requestFullscreen();}catch{$('status').textContent='Fullscreen not supported';}});
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON'].includes(document.activeElement?.tagName))return;const k=Object.keys(shots)[Number(e.key)-1];if(k){stopCinema();$('shot').value=k;setShot(k);}});
+new ResizeObserver(resize).observe(view);
+mood();quality();setShot('overview');$('status').textContent='Live preview';
+renderer.setAnimationLoop(now=>{
+ const dt=Math.min(.05,(now-previous)/1000);previous=now;if(playing)t=(t+dt)%duration;
+ if(cinema)animateCinema();else controls.update();
+ world.update(t,day);effects.update(t,day,$('weather').value);aadi.animate(t,$('action').value);
+ $('seek').value=t;$('time').textContent=t.toFixed(1).padStart(4,'0')+' / 24s';
+ renderer.render(scene,camera);
 });
